@@ -1,0 +1,35 @@
+node_modules/
+dist/
+.next/
+out/
+.turbo/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# PWA build output
+apps/web/public/sw.js
+apps/web/public/sw.js.map
+apps/web/public/swe-worker-*.js
+
+# env
+.env
+.env.local
+.env.*.local
+
+# supabase
+supabase/.branches/
+supabase/.temp/
+
+# playwright
+test-results/
+playwright-report/
+
+.DS_Store
+Thumbs.db
+
+# Cloudflare (OpenNext + wrangler)
+.open-next/
+.wrangler/
+.dev.vars
+.restore/

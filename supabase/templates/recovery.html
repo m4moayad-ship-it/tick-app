@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <body
+    style="
+      margin: 0;
+      padding: 24px;
+      background: #f8fafc;
+      font-family: Tahoma, Arial, sans-serif;
+      color: #0f172a;
+    "
+  >
+    <table
+      role="presentation"
+      width="100%"
+      style="
+        max-width: 480px;
+        margin: 0 auto;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+      "
+    >
+      <tr>
+        <td style="padding: 32px; text-align: center">
+          <p style="margin: 0 0 8px; font-size: 20px; font-weight: bold">
+            رمز تغيير كلمة السر في تك
+          </p>
+          <p style="margin: 0 0 24px; font-size: 15px; color: #475569">
+            اكتب هذا الرمز في التطبيق مع كلمة السر الجديدة. صالح لمدة 5 دقائق.
+          </p>
+          <p
+            dir="ltr"
+            style="
+              margin: 0 0 24px;
+              font-size: 36px;
+              font-weight: bold;
+              letter-spacing: 8px;
+              color: #0f766e;
+            "
+          >
+            {{ .Token }}
+          </p>
+          <p style="margin: 0 0 4px; font-size: 13px; color: #64748b">
+            إذا لم تطلب تغيير كلمة السر، تجاهل الرسالة؛ كلمة السر الحالية تبقى كما هي.
+          </p>
+          <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 24px 0" />
+          <p dir="ltr" style="margin: 0; font-size: 13px; color: #64748b">
+            Type this code in Tick with your new password. It is valid for 5 minutes. If you didn't
+            ask to reset your password, ignore this email; your password stays the same.
+          </p>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

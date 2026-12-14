@@ -1,0 +1,147 @@
+@import 'tailwindcss';
+@import '@tick/design-tokens/theme.css';
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-bg);
+    color: var(--color-text);
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* الخط يُورَّث من html (حسب lang)، فلا نحدده على body */
+  body {
+    min-height: 100dvh;
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+  }
+
+  /* حلقة تركيز مزدوجة: لون التركيز + إزاحة بلون الخلفية */
+  :focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--color-focus-ring-offset);
+  }
+
+  /* التباين العالي: خط أثقل درجة */
+  :root[data-contrast='high'] body {
+    font-weight: 500;
+  }
+}
+
+/* الخط المكبّر: لا نقص للنصوص المهمة أبداً (البرومبت §10.11) */
+:root[data-font-scale='1.5'] .line-clamp-1,
+:root[data-font-scale='1.5'] .line-clamp-2,
+:root[data-font-scale='2'] .line-clamp-1,
+:root[data-font-scale='2'] .line-clamp-2,
+:root[data-font-scale='2'] .truncate {
+  -webkit-line-clamp: unset;
+  display: block;
+  overflow: visible;
+  white-space: normal;
+}
+
+/* مدد الحركة من الرموز (تصير صفراً عند تقليل الحركة) */
+@utility duration-fast {
+  transition-duration: var(--duration-fast);
+}
+@utility duration-base {
+  transition-duration: var(--duration-base);
+}
+@utility duration-slow {
+  transition-duration: var(--duration-slow);
+}
+@utility duration-ring {
+  transition-duration: var(--duration-ring);
+}
+
+/* حلقة الجاهزية: الإغلاق ثم رسم علامة الصح */
+@keyframes tk-ring-close {
+  from {
+    stroke-dasharray: 70 100;
+  }
+  to {
+    stroke-dasharray: 100 0;
+  }
+}
+@keyframes tk-check-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.tk-ring-close {
+  animation: tk-ring-close var(--duration-ring) var(--ease-standard) both;
+}
+.tk-check-draw {
+  stroke-dasharray: 1;
+  animation: tk-check-draw var(--duration-slow) var(--ease-standard)
+    calc(var(--duration-ring) * 0.6) both;
+}
+
+/* وميض لطيف لبطاقة تحدّثت لحظياً في اللوحة الحية */
+@keyframes tk-flash {
+  from {
+    background-color: var(--color-primary-subtle);
+  }
+  to {
+    background-color: var(--color-surface);
+  }
+}
+.tk-flash {
+  animation: tk-flash 1.2s var(--ease-standard);
+}
+
+/* هيكل التحميل */
+@keyframes tk-shimmer {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+.tk-skeleton {
+  background-color: var(--color-border);
+  animation: tk-shimmer 1.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tk-skeleton,
+  .tk-ring-close,
+  .tk-check-draw,
+  .tk-flash {
+    animation: none;
+  }
+}
+
+/*
+ * قواعد اللغة خارج الطبقات عمداً: لازم تغلب متغيرات :root في theme.css
+ * (الأنماط خارج الطبقات تغلب ما داخلها بغض النظر عن الدقة).
+ * الخط يتبع لغة العنصر نفسه، مثل أسماء اللغات في قائمة الاختيار.
+ */
+[lang='ar'],
+[lang='en'],
+[lang='id'] {
+  font-family: var(--font-sans);
+}
+
+[lang='bn'] {
+  font-family: var(--font-bengali);
+}
+
+/* النستعليق طويل الحروف عمودياً: يحتاج ارتفاع سطر أكبر بكثير في كل المستويات */
+[lang='ur'] {
+  font-family: var(--font-urdu);
+  --tk-lh-display: 1.9;
+  --tk-lh-h1: 2;
+  --tk-lh-h2: 2.1;
+  --tk-lh-card-title: 2.1;
+  --tk-lh-body-lg: 2.2;
+  --tk-lh-body: 2.2;
+  --tk-lh-label: 2.1;
+  --tk-lh-caption: 2.2;
+}

@@ -1,0 +1,24 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Supply-chain safety: only install versions published at least 14 days ago.
+minimumReleaseAge: 20160
+
+# Packages allowed to run install scripts.
+allowBuilds:
+  supabase: true
+  esbuild: true
+  sharp: true
+  unrs-resolver: true
+  workerd: true
+  # Ship prebuilt binaries; their install scripts are not needed.
+  '@parcel/watcher': false
+  '@swc/core': false
+
+# @swc/core 1.16.12+ unpacks its binary into a cache folder and rejects build machines whose parent folders
+# are writable by other users (Cloudflare Workers Builds). 1.16.2 ships the binary directly.
+overrides:
+  '@swc/core': 1.16.2
+  # GHSA-3g3m-2fjr-6pw4 (ذاكرة عند التحقق من مجموعات ضخمة): في أدوات بناء Serwist فقط، ونرفعها لنسخة الإصلاح
+  zod: 4.6.7

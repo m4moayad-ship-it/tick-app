@@ -1,0 +1,40 @@
+{
+  "name": "tick",
+  "private": true,
+  "description": "تك (Tick) — منصة التشغيل \"الجاهزية أولاً\"",
+  "packageManager": "pnpm@12.18.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "turbo run dev --filter=@tick/web",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "tokens:build": "pnpm --filter @tick/design-tokens build",
+    "supabase": "supabase",
+    "db:start": "supabase start",
+    "db:stop": "supabase stop",
+    "db:reset": "supabase db reset",
+    "env:local": "node scripts/write-env-local.mjs",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:test": "supabase test db",
+    "db:types": "node scripts/gen-db-types.mjs",
+    "db:seed:demo": "node scripts/gen-demo-seed.mjs",
+    "cf:build": "pnpm tokens:build && pnpm --filter @tick/web exec opennextjs-cloudflare build && node scripts/cf-guard.mjs && node scripts/check-bundle.mjs",
+    "cf:deploy": "pnpm --filter @tick/web exec opennextjs-cloudflare deploy",
+    "push:keys": "node scripts/gen-vapid.mjs",
+    "e2e": "pnpm --filter @tick/web e2e",
+    "check:bundle": "node scripts/check-bundle.mjs",
+    "perf": "pnpm --filter @tick/web perf",
+    "load": "node scripts/load-test.mjs http://localhost:3100 --c 50 --s 15"
+  },
+  "devDependencies": {
+    "prettier": "^3.6.0",
+    "supabase": "^2.50.0",
+    "turbo": "^2.6.0",
+    "typescript": "~6.0.0"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Cloudflare Workers المجاني عبر OpenNext. أسرار الخادم تُضاف من لوحة Cloudflare كـ Secret، لا هنا.
+  "name": "tick",
+  "main": "cloudflare/worker.js",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS",
+  },
+  "observability": { "enabled": true },
+  // كل دقيقة: إرسال إشعارات الجوال المنتظرة
+  "triggers": { "crons": ["* * * * *"] },
+  // لا يمسح wrangler deploy المتغيرات المضافة من لوحة Cloudflare
+  "keep_vars": true,
+}

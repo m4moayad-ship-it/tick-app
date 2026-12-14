@@ -1,0 +1,1400 @@
+import { daysFromNow, minutesFromNow } from './time';
+import type { BaseCompany, Company, Item, LocalizedText, StepDef, Task, Template } from './types';
+
+/**
+ * شركة عرض خيالية: مطابخ مركزية في مكة + مخيمان موسميان في منى.
+ * الأوقات نسبية للحظة الفتح، فيبدو العرض حياً في أي يوم.
+ */
+const t = (
+  ar: string,
+  en: string,
+  extra: Partial<Record<'ur' | 'bn' | 'id', string>> = {},
+): LocalizedText => ({
+  ar,
+  en,
+  ...extra,
+});
+
+const KITCHEN = 'site-kitchen';
+const CAMP12 = 'site-mina-12';
+const CAMP27 = 'site-mina-27';
+const KSTORE = 'wh-kitchen';
+const MAIN = 'wh-main';
+
+function item(
+  id: string,
+  name: LocalizedText,
+  category: Item['category'],
+  unit: Item['unit'],
+  minQty: number,
+  batches: Array<[string, number, number | null, string]>,
+): Item {
+  return {
+    id,
+    name,
+    category,
+    unit,
+    minQty,
+    batches: batches.map(([wh, qty, days, location], i) => ({
+      id: `${id}-b${i + 1}`,
+      warehouseId: wh,
+      qty,
+      expiresAt: days === null ? null : daysFromNow(days),
+      location,
+    })),
+  };
+}
+
+const items: Item[] = [
+  item(
+    'rice',
+    t('رز بسمتي', 'Basmati rice', { ur: 'باسمتی چاول', bn: 'বাসমতি চাল', id: 'Beras basmati' }),
+    'grains',
+    'kg',
+    200,
+    [
+      [KSTORE, 180, 210, 'A-1'],
+      [MAIN, 400, 95, 'R-03'],
+      [MAIN, 300, 240, 'R-04'],
+    ],
+  ),
+  item(
+    'lamb',
+    t('لحم غنم', 'Lamb', { ur: 'بکرے کا گوشت', bn: 'খাসির মাংস', id: 'Daging kambing' }),
+    'meat',
+    'kg',
+    150,
+    [[KSTORE, 420, 3, 'C-1']],
+  ),
+  item(
+    'chicken',
+    t('دجاج كامل', 'Whole chicken', { ur: 'مرغی', bn: 'মুরগি', id: 'Ayam utuh' }),
+    'meat',
+    'kg',
+    100,
+    [[KSTORE, 160, 2, 'C-2']],
+  ),
+  item(
+    'onion',
+    t('بصل', 'Onion', { ur: 'پیاز', bn: 'পেঁয়াজ', id: 'Bawang bombai' }),
+    'produce',
+    'kg',
+    40,
+    [[KSTORE, 95, 12, 'B-2']],
+  ),
+  item(
+    'tomato',
+    t('طماطم', 'Tomato', { ur: 'ٹماٹر', bn: 'টমেটো', id: 'Tomat' }),
+    'produce',
+    'kg',
+    40,
+    [[KSTORE, 70, 4, 'B-3']],
+  ),
+  item('garlic', t('ثوم', 'Garlic'), 'produce', 'kg', 5, [[KSTORE, 12, 30, 'B-4']]),
+  item(
+    'oil',
+    t('زيت نباتي', 'Vegetable oil', { ur: 'کوکنگ آئل', bn: 'রান্নার তেল', id: 'Minyak goreng' }),
+    'oils',
+    'l',
+    40,
+    [[KSTORE, 64, 180, 'D-1']],
+  ),
+  item(
+    'kabsa-spice',
+    t('بهارات كبسة', 'Kabsa spice mix', { ur: 'کبسہ مصالحہ', bn: 'কাবসা মসলা', id: 'Bumbu kabsa' }),
+    'spices',
+    'kg',
+    5,
+    [[KSTORE, 11, 150, 'S-1']],
+  ),
+  item('salt', t('ملح', 'Salt'), 'spices', 'kg', 10, [[KSTORE, 30, 700, 'S-2']]),
+  item('pepper', t('فلفل أسود', 'Black pepper'), 'spices', 'kg', 2, [[KSTORE, 4, 300, 'S-3']]),
+  item('cardamom', t('هيل', 'Cardamom'), 'spices', 'kg', 1, [[KSTORE, 2.5, 200, 'S-4']]),
+  item('cinnamon', t('قرفة', 'Cinnamon'), 'spices', 'kg', 1, [[KSTORE, 1.8, 400, 'S-5']]),
+  item('bay', t('ورق غار', 'Bay leaves'), 'spices', 'kg', 0.5, [[KSTORE, 0.9, 300, 'S-6']]),
+  item('raisins', t('زبيب', 'Raisins'), 'produce', 'kg', 10, [[KSTORE, 18, 90, 'B-6']]),
+  item('almonds', t('لوز', 'Almonds'), 'produce', 'kg', 5, [[KSTORE, 7, 120, 'B-7']]),
+  item('tomato-paste', t('معجون طماطم', 'Tomato paste'), 'produce', 'can', 24, [
+    [KSTORE, 40, 365, 'D-3'],
+  ]),
+  item('stock', t('مرق دجاج', 'Chicken stock'), 'produce', 'kg', 10, [[KSTORE, 16, 60, 'D-4']]),
+  item('yogurt', t('لبن زبادي', 'Yogurt'), 'dairy', 'kg', 30, [[KSTORE, 26, 1, 'C-3']]),
+  item('cucumber', t('خيار', 'Cucumber'), 'produce', 'kg', 20, [[KSTORE, 34, 5, 'B-8']]),
+  item('lettuce', t('خس', 'Lettuce'), 'produce', 'kg', 15, [[KSTORE, 22, 2, 'B-9']]),
+  item('lemon', t('ليمون', 'Lemon'), 'produce', 'kg', 10, [[KSTORE, 14, 9, 'B-10']]),
+  item('dates', t('تمر', 'Dates'), 'produce', 'kg', 20, [[KSTORE, 60, 140, 'B-11']]),
+  item('bread', t('خبز', 'Bread'), 'bakery', 'pcs', 500, [[KSTORE, 1200, 1, 'E-1']]),
+  item('water', t('مياه معبأة', 'Bottled water'), 'drinks', 'pcs', 2000, [
+    [KSTORE, 2000, 300, 'E-4'],
+    [MAIN, 4400, 300, 'R-10'],
+  ]),
+  item('juice', t('عصير', 'Juice cartons'), 'drinks', 'pcs', 1000, [
+    [KSTORE, 900, 45, 'E-5'],
+    [MAIN, 1800, 60, 'R-11'],
+  ]),
+  item(
+    'meal-box',
+    t('علب وجبات', 'Meal boxes', { ur: 'کھانے کے ڈبے', bn: 'খাবারের বাক্স', id: 'Kotak makan' }),
+    'packaging',
+    'pcs',
+    1500,
+    [[KSTORE, 2400, null, 'P-1']],
+  ),
+  item('lids', t('أغطية ألمنيوم', 'Foil lids'), 'packaging', 'pcs', 1500, [
+    [KSTORE, 1300, null, 'P-2'],
+  ]),
+  item('gloves', t('قفازات', 'Gloves'), 'hygiene', 'box', 20, [[KSTORE, 46, null, 'H-1']]),
+  item('hairnets', t('أغطية شعر', 'Hair nets'), 'hygiene', 'box', 10, [[KSTORE, 15, null, 'H-2']]),
+  item('sanitizer', t('معقم أسطح', 'Surface sanitizer'), 'hygiene', 'l', 20, [
+    [KSTORE, 9, -2, 'H-3'],
+  ]),
+  item('detergent', t('منظف', 'Detergent'), 'hygiene', 'l', 20, [[KSTORE, 48, 400, 'H-4']]),
+];
+
+const step = (
+  id: string,
+  title: LocalizedText,
+  instructions: LocalizedText,
+  minutes: number,
+  media: StepDef['media'],
+  extra: Partial<StepDef> = {},
+): StepDef => ({
+  id,
+  title,
+  instructions,
+  expectedMinutes: minutes,
+  media,
+  needsPhoto: false,
+  ...extra,
+});
+
+const kabsa: Template = {
+  id: 'tpl-kabsa',
+  name: t('كبسة لحم', 'Lamb kabsa', { ur: 'گوشت کا کبسہ', bn: 'খাসির কাবসা', id: 'Kabsa kambing' }),
+  version: 3,
+  status: 'published',
+  sizeUnit: t('شخص', 'people', { ur: 'افراد', bn: 'জন', id: 'orang' }),
+  defaultSize: 100,
+  departmentId: 'dep-hot',
+  updatedAt: daysFromNow(-6),
+  materials: [
+    { itemId: 'rice', perUnit: 0.25 },
+    { itemId: 'lamb', perUnit: 0.35 },
+    { itemId: 'onion', perUnit: 0.05 },
+    { itemId: 'oil', perUnit: 0.03 },
+    { itemId: 'kabsa-spice', perUnit: 0.008 },
+    { itemId: 'tomato', perUnit: 0.04 },
+  ],
+  assets: ['pot-1', 'burner-2'],
+  needsCleanPhoto: true,
+  qualifications: [
+    t('شهادة صحية', 'Health certificate', {
+      ur: 'ہیلتھ سرٹیفکیٹ',
+      bn: 'স্বাস্থ্য সনদ',
+      id: 'Sertifikat kesehatan',
+    }),
+  ],
+  versions: [
+    {
+      version: 3,
+      publishedAt: daysFromNow(-6),
+      by: 'p-manager',
+      note: t('رفع حرارة الفحص إلى 75°م', 'Raised core-temp check to 75°C'),
+    },
+    {
+      version: 2,
+      publishedAt: daysFromNow(-40),
+      by: 'p-manager',
+      note: t('إضافة صورة التقديم', 'Added plating photo'),
+    },
+    {
+      version: 1,
+      publishedAt: daysFromNow(-90),
+      by: 'p-owner',
+      note: t('الإصدار الأول', 'First version'),
+    },
+  ],
+  steps: [
+    step(
+      's1',
+      t('اغسل الرز وانقعه', 'Wash and soak the rice', {
+        ur: 'چاول دھو کر بھگوئیں',
+        bn: 'চাল ধুয়ে ভিজিয়ে রাখুন',
+        id: 'Cuci dan rendam beras',
+      }),
+      t(
+        'اغسل الرز بماء بارد ثلاث مرات حتى يصفى الماء، ثم انقعه 30 دقيقة.',
+        'Rinse the rice in cold water three times until clear, then soak for 30 minutes.',
+        {
+          ur: 'چاول کو ٹھنڈے پانی میں تین بار دھوئیں جب تک پانی صاف نہ ہو، پھر 30 منٹ بھگوئیں۔',
+          bn: 'ঠান্ডা পানিতে তিনবার চাল ধুয়ে নিন যতক্ষণ না পানি পরিষ্কার হয়, তারপর ৩০ মিনিট ভিজিয়ে রাখুন।',
+          id: 'Bilas beras dengan air dingin tiga kali sampai jernih, lalu rendam 30 menit.',
+        },
+      ),
+      35,
+      'rice',
+    ),
+    step(
+      's2',
+      t('حمّر اللحم', 'Sear the meat', { ur: 'گوشت بھونیں', bn: 'মাংস ভাজুন', id: 'Tumis daging' }),
+      t(
+        'سخّن الزيت في القدر الكبير وحمّر قطع اللحم من كل الجهات.',
+        'Heat oil in the large pot and brown the meat on all sides.',
+        {
+          ur: 'بڑی دیگ میں تیل گرم کریں اور گوشت کو ہر طرف سے بھونیں۔',
+          bn: 'বড় হাঁড়িতে তেল গরম করে মাংসের সব দিক বাদামি করুন।',
+          id: 'Panaskan minyak di panci besar dan cokelatkan daging di semua sisi.',
+        },
+      ),
+      20,
+      'meat',
+    ),
+    step(
+      's3',
+      t('أضف البصل والبهارات', 'Add onions and spices', {
+        ur: 'پیاز اور مصالحہ ڈالیں',
+        bn: 'পেঁয়াজ ও মসলা দিন',
+        id: 'Masukkan bawang dan bumbu',
+      }),
+      t(
+        'أضف البصل المفروم حتى يذبل، ثم البهارات والطماطم وحرّك دقيقتين.',
+        'Add chopped onions until soft, then spices and tomato; stir for two minutes.',
+        {
+          ur: 'کٹی پیاز ڈالیں یہاں تک کہ نرم ہو جائے، پھر مصالحہ اور ٹماٹر ڈال کر دو منٹ چلائیں۔',
+          bn: 'কাটা পেঁয়াজ নরম হওয়া পর্যন্ত দিন, তারপর মসলা ও টমেটো দিয়ে দুই মিনিট নাড়ুন।',
+          id: 'Masukkan bawang cincang hingga layu, lalu bumbu dan tomat; aduk dua menit.',
+        },
+      ),
+      10,
+      'pot',
+    ),
+    step(
+      's4',
+      t('اسلق اللحم', 'Simmer the meat', {
+        ur: 'گوشت پکائیں',
+        bn: 'মাংস সেদ্ধ করুন',
+        id: 'Rebus daging',
+      }),
+      t(
+        'أضف الماء حتى يغمر اللحم واتركه على نار هادئة 60 دقيقة.',
+        'Cover the meat with water and simmer for 60 minutes.',
+        {
+          ur: 'گوشت کو پانی سے ڈھانپ دیں اور 60 منٹ ہلکی آنچ پر پکائیں۔',
+          bn: 'মাংস পানিতে ডুবিয়ে ৬০ মিনিট অল্প আঁচে রান্না করুন।',
+          id: 'Tutup daging dengan air dan masak dengan api kecil 60 menit.',
+        },
+      ),
+      60,
+      'pot',
+    ),
+    step(
+      's5',
+      t('أضف الرز', 'Add the rice', { ur: 'چاول ڈالیں', bn: 'চাল দিন', id: 'Masukkan beras' }),
+      t(
+        'صفّ الرز وأضفه فوق المرق، وغطّ القدر حتى ينضج 25 دقيقة.',
+        'Drain the rice, add it over the broth and cover for 25 minutes.',
+        {
+          ur: 'چاول کا پانی نکالیں، یخنی کے اوپر ڈالیں اور 25 منٹ ڈھک کر پکائیں۔',
+          bn: 'চালের পানি ঝরিয়ে ঝোলের উপর দিন এবং ২৫ মিনিট ঢেকে রাখুন।',
+          id: 'Tiriskan beras, masukkan ke kaldu dan tutup selama 25 menit.',
+        },
+      ),
+      25,
+      'rice',
+    ),
+    step(
+      's6',
+      t('افحص الحرارة', 'Check the temperature', {
+        ur: 'درجہ حرارت چیک کریں',
+        bn: 'তাপমাত্রা দেখুন',
+        id: 'Periksa suhu',
+      }),
+      t(
+        'اغرز مقياس الحرارة في وسط اللحم. يجب ألا تقل عن 75°م.',
+        'Insert the probe into the thickest meat. It must read at least 75°C.',
+        {
+          ur: 'تھرمامیٹر گوشت کے بیچ میں لگائیں۔ کم از کم 75°C ہونا چاہیے۔',
+          bn: 'মাংসের মাঝখানে থার্মোমিটার ঢোকান। কমপক্ষে ৭৫°C হতে হবে।',
+          id: 'Tusukkan termometer ke bagian tengah daging. Minimal 75°C.',
+        },
+      ),
+      3,
+      'thermometer',
+      {
+        needsPhoto: true,
+        photoHint: t(
+          'صوّر شاشة المقياس والرقم واضح',
+          'Photograph the probe screen with the reading visible',
+        ),
+        form: [
+          {
+            id: 'core-temp',
+            type: 'number',
+            label: t('حرارة اللحم', 'Core temperature'),
+            unit: '°C',
+            min: 75,
+          },
+        ],
+      },
+    ),
+    step(
+      's7',
+      t('قدّم وصوّر', 'Plate and photograph', {
+        ur: 'پیش کریں اور تصویر لیں',
+        bn: 'পরিবেশন করে ছবি তুলুন',
+        id: 'Sajikan dan foto',
+      }),
+      t(
+        'ضع الرز في الصواني وفوقه اللحم، وصوّر صينية كاملة.',
+        'Spread the rice on trays with the meat on top, and photograph one full tray.',
+        {
+          ur: 'چاول ٹرے میں ڈالیں اور اوپر گوشت رکھیں، پھر ایک مکمل ٹرے کی تصویر لیں۔',
+          bn: 'ট্রেতে চাল দিয়ে উপরে মাংস রাখুন এবং একটি পূর্ণ ট্রের ছবি তুলুন।',
+          id: 'Tata nasi di nampan dengan daging di atasnya, lalu foto satu nampan penuh.',
+        },
+      ),
+      15,
+      'box',
+      { needsPhoto: true, photoHint: t('صينية كاملة من الأعلى', 'A full tray from above') },
+    ),
+  ],
+};
+
+const distribution: Template = {
+  id: 'tpl-distribution',
+  name: t('توزيع غداء المخيم', 'Camp lunch distribution', {
+    ur: 'کیمپ کے دوپہر کے کھانے کی تقسیم',
+    bn: 'ক্যাম্পে দুপুরের খাবার বিতরণ',
+    id: 'Distribusi makan siang kamp',
+  }),
+  version: 2,
+  status: 'published',
+  sizeUnit: t('وجبة', 'meals', { ur: 'کھانے', bn: 'খাবার', id: 'porsi' }),
+  defaultSize: 1000,
+  departmentId: 'dep-pack',
+  updatedAt: daysFromNow(-12),
+  materials: [
+    { itemId: 'meal-box', perUnit: 1 },
+    { itemId: 'lids', perUnit: 1 },
+    { itemId: 'water', perUnit: 1 },
+  ],
+  assets: ['truck-1', 'probe-1'],
+  needsCleanPhoto: true,
+  qualifications: [
+    t('شهادة صحية', 'Health certificate', {
+      ur: 'ہیلتھ سرٹیفکیٹ',
+      bn: 'স্বাস্থ্য সনদ',
+      id: 'Sertifikat kesehatan',
+    }),
+    t('رخصة قيادة', "Driver's licence", {
+      ur: 'ڈرائیونگ لائسنس',
+      bn: 'ড্রাইভিং লাইসেন্স',
+      id: 'SIM',
+    }),
+  ],
+  versions: [
+    {
+      version: 2,
+      publishedAt: daysFromNow(-12),
+      by: 'p-manager',
+      note: t('إضافة توقيع المستلم', 'Added receiver signature', {
+        ur: 'وصول کنندہ کے دستخط شامل کیے',
+        bn: 'প্রাপকের স্বাক্ষর যোগ করা হয়েছে',
+        id: 'Tanda tangan penerima ditambahkan',
+      }),
+    },
+  ],
+  steps: [
+    step(
+      'd1',
+      t('حمّل الشاحنة', 'Load the truck', {
+        ur: 'ٹرک لوڈ کریں',
+        bn: 'ট্রাক লোড করুন',
+        id: 'Muat truk',
+      }),
+      t(
+        'رتّب الصناديق في الشاحنة المبردة حسب أرقام الخيام.',
+        'Stack the boxes in the refrigerated truck by tent number.',
+        {
+          ur: 'ڈبوں کو خیمہ نمبر کے مطابق ریفریجریٹڈ ٹرک میں رکھیں۔',
+          bn: 'তাঁবুর নম্বর অনুযায়ী বাক্সগুলো হিমায়িত ট্রাকে সাজান।',
+          id: 'Susun kotak di truk berpendingin sesuai nomor tenda.',
+        },
+      ),
+      20,
+      'truck',
+    ),
+    step(
+      'd2',
+      t('افحص حرارة الوجبات', 'Check meal temperature', {
+        ur: 'کھانے کا درجہ حرارت چیک کریں',
+        bn: 'খাবারের তাপমাত্রা পরীক্ষা করুন',
+        id: 'Periksa suhu makanan',
+      }),
+      t(
+        'افتح صندوقاً عشوائياً وقس الحرارة. يجب ألا تقل عن 63°م.',
+        'Open a random box and measure. It must be at least 63°C.',
+        {
+          ur: 'کوئی بھی ایک ڈبہ کھول کر ناپیں۔ کم از کم 63°C ہونا چاہیے۔',
+          bn: 'যেকোনো একটি বাক্স খুলে মাপুন। কমপক্ষে 63°C হতে হবে।',
+          id: 'Buka satu kotak secara acak dan ukur. Minimal 63°C.',
+        },
+      ),
+      3,
+      'thermometer',
+      {
+        form: [
+          {
+            id: 'hold-temp',
+            type: 'number',
+            label: t('حرارة الوجبة', 'Meal temperature', {
+              ur: 'کھانے کا درجہ حرارت',
+              bn: 'খাবারের তাপমাত্রা',
+              id: 'Suhu makanan',
+            }),
+            unit: '°C',
+            min: 63,
+          },
+        ],
+      },
+    ),
+    step(
+      'd3',
+      t('سلّم للمخيم', 'Hand over at the camp', {
+        ur: 'کیمپ میں حوالے کریں',
+        bn: 'ক্যাম্পে হস্তান্তর করুন',
+        id: 'Serahkan di kamp',
+      }),
+      t(
+        'عدّ الصناديق مع مسؤول المخيم واطلب توقيعه.',
+        'Count the boxes with the camp supervisor and get their signature.',
+        {
+          ur: 'کیمپ سپروائزر کے ساتھ ڈبے گنیں اور ان کے دستخط لیں۔',
+          bn: 'ক্যাম্প সুপারভাইজারের সাথে বাক্স গুনুন এবং তার স্বাক্ষর নিন।',
+          id: 'Hitung kotak bersama pengawas kamp dan minta tanda tangannya.',
+        },
+      ),
+      15,
+      'handover',
+      {
+        needsPhoto: true,
+        photoHint: t('الصناديق عند باب المخيم', 'Boxes at the camp gate', {
+          ur: 'کیمپ کے دروازے پر ڈبے',
+          bn: 'ক্যাম্পের গেটে বাক্সগুলো',
+          id: 'Kotak di gerbang kamp',
+        }),
+        form: [
+          {
+            id: 'count',
+            type: 'count',
+            label: t('عدد الوجبات المسلّمة', 'Meals handed over', {
+              ur: 'حوالے کیے گئے کھانے',
+              bn: 'হস্তান্তর করা খাবার',
+              id: 'Porsi yang diserahkan',
+            }),
+            unit: 'pcs',
+          },
+          {
+            id: 'sign',
+            type: 'signature',
+            label: t('توقيع المستلم', 'Receiver signature', {
+              ur: 'وصول کنندہ کے دستخط',
+              bn: 'প্রাপকের স্বাক্ষর',
+              id: 'Tanda tangan penerima',
+            }),
+          },
+        ],
+      },
+    ),
+  ],
+};
+
+const breakfast: Template = {
+  ...distribution,
+  id: 'tpl-breakfast',
+  name: t('وجبة إفطار مغلّفة', 'Packed breakfast', {
+    ur: 'پیک شدہ ناشتہ',
+    bn: 'প্যাকেট করা নাস্তা',
+    id: 'Sarapan kemasan',
+  }),
+  version: 1,
+  departmentId: 'dep-pack',
+  materials: [
+    { itemId: 'bread', perUnit: 2 },
+    { itemId: 'dates', perUnit: 0.05 },
+    { itemId: 'juice', perUnit: 1 },
+    { itemId: 'meal-box', perUnit: 1 },
+  ],
+  assets: [],
+  qualifications: [
+    t('شهادة صحية', 'Health certificate', {
+      ur: 'ہیلتھ سرٹیفکیٹ',
+      bn: 'স্বাস্থ্য সনদ',
+      id: 'Sertifikat kesehatan',
+    }),
+  ],
+  versions: [
+    {
+      version: 1,
+      publishedAt: daysFromNow(-20),
+      by: 'p-manager',
+      note: t('الإصدار الأول', 'First version', {
+        ur: 'پہلا ورژن',
+        bn: 'প্রথম সংস্করণ',
+        id: 'Versi pertama',
+      }),
+    },
+  ],
+  steps: [
+    step(
+      'b1',
+      t('جهّز خط التغليف', 'Set up the packing line', {
+        ur: 'پیکنگ لائن تیار کریں',
+        bn: 'প্যাকিং লাইন প্রস্তুত করুন',
+        id: 'Siapkan jalur pengemasan',
+      }),
+      t(
+        'عقّم الطاولات وارتدِ القفازات وغطاء الشعر.',
+        'Sanitise the tables and wear gloves and a hair net.',
+        {
+          ur: 'میزیں جراثیم سے پاک کریں اور دستانے اور ہیئر نیٹ پہنیں۔',
+          bn: 'টেবিল জীবাণুমুক্ত করুন এবং গ্লাভস ও হেয়ার নেট পরুন।',
+          id: 'Sanitasi meja dan pakai sarung tangan serta jaring rambut.',
+        },
+      ),
+      10,
+      'clean',
+    ),
+    step(
+      'b2',
+      t('عبّئ الصناديق', 'Fill the boxes', { ur: 'ڈبے بھریں', bn: 'বাক্স ভরুন', id: 'Isi kotak' }),
+      t('خبزتان وتمر وعصير في كل صندوق.', 'Two breads, dates and a juice in each box.', {
+        ur: 'ہر ڈبے میں دو روٹیاں، کھجوریں اور ایک جوس۔',
+        bn: 'প্রতিটি বাক্সে দুটি রুটি, খেজুর আর একটি জুস।',
+        id: 'Dua roti, kurma, dan satu jus di setiap kotak.',
+      }),
+      60,
+      'box',
+    ),
+    step(
+      'b3',
+      t('أغلق وصوّر', 'Seal and photograph', {
+        ur: 'بند کریں اور تصویر لیں',
+        bn: 'সিল করুন এবং ছবি তুলুন',
+        id: 'Segel dan foto',
+      }),
+      t('أغلق الصناديق وصوّر صفاً كاملاً.', 'Seal the boxes and photograph a full row.', {
+        ur: 'ڈبے بند کریں اور ایک پوری قطار کی تصویر لیں۔',
+        bn: 'বাক্সগুলো সিল করুন এবং একটি পুরো সারির ছবি তুলুন।',
+        id: 'Segel kotak dan foto satu baris penuh.',
+      }),
+      15,
+      'box',
+      { needsPhoto: true },
+    ),
+  ],
+};
+
+const salad: Template = {
+  ...breakfast,
+  id: 'tpl-salad',
+  name: t('صواني السلطة', 'Salad trays', {
+    ur: 'سلاد کی ٹرے',
+    bn: 'সালাদের ট্রে',
+    id: 'Nampan salad',
+  }),
+  sizeUnit: t('شخص', 'people', { ur: 'افراد', bn: 'জন', id: 'orang' }),
+  defaultSize: 100,
+  departmentId: 'dep-prep',
+  materials: [
+    { itemId: 'cucumber', perUnit: 0.04 },
+    { itemId: 'lettuce', perUnit: 0.03 },
+    { itemId: 'lemon', perUnit: 0.01 },
+  ],
+  steps: [
+    step(
+      'l1',
+      t('اغسل الخضار', 'Wash the vegetables', {
+        ur: 'سبزیاں دھوئیں',
+        bn: 'সবজি ধুয়ে নিন',
+        id: 'Cuci sayuran',
+      }),
+      t(
+        'اغسل الخضار بماء جارٍ ثم انقعها في محلول التعقيم 5 دقائق.',
+        'Rinse under running water, then soak in sanitiser for 5 minutes.',
+        {
+          ur: 'بہتے پانی میں دھوئیں، پھر 5 منٹ جراثیم کش محلول میں بھگوئیں۔',
+          bn: 'চলমান পানিতে ধুয়ে নিন, তারপর ৫ মিনিট জীবাণুনাশকে ভিজিয়ে রাখুন।',
+          id: 'Bilas di air mengalir, lalu rendam dalam sanitiser selama 5 menit.',
+        },
+      ),
+      20,
+      'clean',
+    ),
+    step(
+      'l2',
+      t('قطّع ورتّب', 'Cut and arrange', {
+        ur: 'کاٹیں اور سجائیں',
+        bn: 'কাটুন ও সাজান',
+        id: 'Potong dan tata',
+      }),
+      t(
+        'قطّع الخيار والخس ورتّبها في الصواني.',
+        'Cut the cucumber and lettuce and arrange on trays.',
+        {
+          ur: 'کھیرا اور سلاد پتہ کاٹ کر ٹرے میں سجائیں۔',
+          bn: 'শসা ও লেটুস কেটে ট্রেতে সাজান।',
+          id: 'Potong mentimun dan selada, lalu tata di nampan.',
+        },
+      ),
+      40,
+      'box',
+    ),
+    step(
+      'l3',
+      t('غطّ وبرّد', 'Cover and chill', {
+        ur: 'ڈھانپیں اور ٹھنڈا کریں',
+        bn: 'ঢেকে ঠান্ডা করুন',
+        id: 'Tutup dan dinginkan',
+      }),
+      t('غطّ الصواني وضعها في غرفة التبريد.', 'Cover the trays and move them to the chiller.', {
+        ur: 'ٹرے ڈھانپ کر کولڈ روم میں رکھیں۔',
+        bn: 'ট্রেগুলো ঢেকে কোল্ড রুমে রাখুন।',
+        id: 'Tutup nampan dan pindahkan ke ruang pendingin.',
+      }),
+      10,
+      'box',
+      { needsPhoto: true },
+    ),
+  ],
+};
+
+const opening: Template = {
+  ...breakfast,
+  id: 'tpl-opening',
+  name: t('افتتاح المطبخ', 'Kitchen opening', {
+    ur: 'کچن کھولنا',
+    bn: 'রান্নাঘর খোলা',
+    id: 'Pembukaan dapur',
+  }),
+  sizeUnit: t('مرة', 'time', { ur: 'بار', bn: 'বার', id: 'kali' }),
+  defaultSize: 1,
+  materials: [],
+  needsCleanPhoto: false,
+  departmentId: 'dep-clean',
+  steps: [
+    step(
+      'o1',
+      t('قائمة الافتتاح', 'Opening checklist', {
+        ur: 'کھولنے کی چیک لسٹ',
+        bn: 'খোলার চেকলিস্ট',
+        id: 'Daftar periksa pembukaan',
+      }),
+      t('تأكد من كل بند قبل بدء الطبخ.', 'Confirm each item before cooking starts.', {
+        ur: 'کھانا پکانا شروع کرنے سے پہلے ہر نکتہ کی تصدیق کریں۔',
+        bn: 'রান্না শুরুর আগে প্রতিটি বিষয় নিশ্চিত করুন।',
+        id: 'Pastikan setiap butir sebelum mulai memasak.',
+      }),
+      15,
+      'checklist',
+      {
+        form: [
+          {
+            id: 'list',
+            type: 'checklist',
+            label: t('البنود', 'Items', { ur: 'نکات', bn: 'বিষয়সমূহ', id: 'Butir' }),
+            items: [
+              t('حرارة الثلاجات أقل من 5°م', 'Fridges below 5°C', {
+                ur: 'فریج 5°C سے کم',
+                bn: 'ফ্রিজ 5°C-এর নিচে',
+                id: 'Kulkas di bawah 5°C',
+              }),
+              t('الغاز سليم بدون تسريب', 'Gas lines leak-free', {
+                ur: 'گیس لائنوں میں رساؤ نہیں',
+                bn: 'গ্যাস লাইনে কোনো লিক নেই',
+                id: 'Saluran gas tidak bocor',
+              }),
+              t('أحواض غسل اليدين مجهزة', 'Hand-wash stations stocked', {
+                ur: 'ہاتھ دھونے کی جگہیں تیار',
+                bn: 'হাত ধোয়ার জায়গা প্রস্তুত',
+                id: 'Tempat cuci tangan lengkap',
+              }),
+            ],
+          },
+        ],
+      },
+    ),
+  ],
+};
+
+const closing: Template = {
+  ...opening,
+  id: 'tpl-closing',
+  name: t('إغلاق وتنظيف', 'Closing and cleaning', {
+    ur: 'بند کرنا اور صفائی',
+    bn: 'বন্ধ করা ও পরিষ্কার',
+    id: 'Penutupan dan pembersihan',
+  }),
+  version: 2,
+};
+
+const health = (id: string, expires: string | null) => ({
+  id,
+  type: t('شهادة صحية', 'Health certificate'),
+  expiresAt: expires,
+});
+
+const people: Company['people'] = [
+  {
+    id: 'p-owner',
+    name: t('عبدالله الحربي', 'Abdullah Al-Harbi'),
+    role: 'owner',
+    locale: 'ar',
+    siteId: KITCHEN,
+    title: t('المدير العام', 'General manager'),
+    documents: [],
+    onShift: true,
+  },
+  {
+    id: 'p-manager',
+    name: t('سارة القحطاني', 'Sarah Al-Qahtani'),
+    role: 'branch_manager',
+    locale: 'ar',
+    siteId: KITCHEN,
+    title: t('مديرة المطبخ المركزي', 'Central kitchen manager'),
+    documents: [],
+    onShift: true,
+  },
+  {
+    id: 'p-super',
+    name: t('خالد العتيبي', 'Khalid Al-Otaibi'),
+    role: 'supervisor',
+    locale: 'ar',
+    siteId: KITCHEN,
+    departmentId: 'dep-hot',
+    title: t('مشرف المطبخ الحار', 'Hot kitchen supervisor'),
+    documents: [health('d-s', daysFromNow(200))],
+    onShift: true,
+    checkedInAt: minutesFromNow(-190),
+  },
+  {
+    id: 'p-rafiq',
+    name: t('محمد رفيق', 'Muhammad Rafiq'),
+    role: 'worker',
+    locale: 'ur',
+    siteId: KITCHEN,
+    departmentId: 'dep-hot',
+    title: t('طبّاخ', 'Cook'),
+    documents: [health('d-r', daysFromNow(24))],
+    onShift: true,
+  },
+  {
+    id: 'p-rahim',
+    name: t('رحيم الدين', 'Rahim Uddin'),
+    role: 'worker',
+    locale: 'bn',
+    siteId: KITCHEN,
+    departmentId: 'dep-prep',
+    title: t('مساعد طبّاخ', 'Kitchen assistant'),
+    documents: [health('d-h', daysFromNow(140))],
+    onShift: true,
+    checkedInAt: minutesFromNow(-170),
+  },
+  {
+    id: 'p-agus',
+    name: t('أغوس سانتوسو', 'Agus Santoso'),
+    role: 'worker',
+    locale: 'id',
+    siteId: KITCHEN,
+    departmentId: 'dep-pack',
+    title: t('عامل تغليف', 'Packer'),
+    documents: [health('d-a', daysFromNow(300))],
+    onShift: true,
+    checkedInAt: minutesFromNow(-182),
+  },
+  {
+    id: 'p-yousef',
+    name: t('يوسف أحمد', 'Yousef Ahmed'),
+    role: 'worker',
+    locale: 'ar',
+    siteId: KITCHEN,
+    departmentId: 'dep-clean',
+    title: t('عامل نظافة', 'Cleaner'),
+    documents: [health('d-y', daysFromNow(90))],
+    onShift: true,
+    checkedInAt: minutesFromNow(-176),
+  },
+  {
+    id: 'p-imran',
+    name: t('عمران خان', 'Imran Khan'),
+    role: 'worker',
+    locale: 'ur',
+    siteId: KITCHEN,
+    departmentId: 'dep-pack',
+    title: t('سائق توزيع', 'Delivery driver'),
+    documents: [
+      health('d-i', daysFromNow(60)),
+      { id: 'd-i2', type: t('رخصة قيادة', "Driver's licence"), expiresAt: daysFromNow(400) },
+    ],
+    onShift: true,
+    checkedInAt: minutesFromNow(-150),
+  },
+  {
+    id: 'p-tariq',
+    name: t('طارق محمود', 'Tariq Mahmood'),
+    role: 'worker',
+    locale: 'ur',
+    siteId: KITCHEN,
+    departmentId: 'dep-hot',
+    title: t('طبّاخ', 'Cook'),
+    documents: [health('d-t', daysFromNow(-3))],
+    onShift: false,
+  },
+  {
+    id: 'p-wh',
+    name: t('فيصل الزهراني', 'Faisal Al-Zahrani'),
+    role: 'warehouse_keeper',
+    locale: 'ar',
+    siteId: KITCHEN,
+    title: t('أمين المستودع', 'Warehouse keeper'),
+    documents: [],
+    onShift: true,
+    checkedInAt: minutesFromNow(-200),
+  },
+  {
+    id: 'p-audit',
+    name: t('نورة السبيعي', 'Noura Al-Subaie'),
+    role: 'auditor',
+    locale: 'ar',
+    siteId: KITCHEN,
+    title: t('مدققة الجودة', 'Quality auditor'),
+    documents: [],
+    onShift: false,
+  },
+];
+
+function steps(n: number, done = 0): Task['steps'] {
+  return Array.from({ length: n }, (_, i) => ({
+    done: i < done,
+    doneAt: i < done ? minutesFromNow(-60 + i * 8) : undefined,
+    photo: i < done,
+  }));
+}
+
+const tasks: Task[] = [
+  {
+    id: 'task-kabsa',
+    code: 'T-1042',
+    templateId: 'tpl-kabsa',
+    templateVersion: 3,
+    title: t('كبسة لحم — غداء مخيم منى 12', 'Lamb kabsa — Mina Camp 12 lunch', {
+      ur: 'گوشت کا کبسہ — منیٰ کیمپ 12 دوپہر کا کھانا',
+      bn: 'খাসির কাবসা — মিনা ক্যাম্প ১২ দুপুরের খাবার',
+      id: 'Kabsa kambing — makan siang Kamp Mina 12',
+    }),
+    siteId: KITCHEN,
+    departmentId: 'dep-hot',
+    dueAt: minutesFromNow(25),
+    size: 1000,
+    assigneeId: 'p-rafiq',
+    status: 'blocked',
+    priority: 'urgent',
+    extraRequirements: [
+      { id: 'q-pot', kind: 'asset', assetId: 'pot-1', condition: 'ok' },
+      { id: 'q-burner', kind: 'asset', assetId: 'burner-2', condition: 'ok' },
+      { id: 'q-clean', kind: 'condition_photo', photo: 'missing' },
+      {
+        id: 'q-health',
+        kind: 'person_qualification',
+        documentType: 'health',
+        expiresAt: daysFromNow(24),
+      },
+    ],
+    steps: steps(7),
+    currentStep: 0,
+    conversationId: 'c-task-kabsa',
+  },
+  {
+    id: 'task-salad',
+    code: 'T-1039',
+    templateId: 'tpl-salad',
+    templateVersion: 1,
+    title: t('تجهيز صواني السلطة', 'Salad tray prep', {
+      ur: 'سلاد کی ٹرے کی تیاری',
+      bn: 'সালাদের ট্রে প্রস্তুত',
+      id: 'Persiapan nampan salad',
+    }),
+    siteId: KITCHEN,
+    departmentId: 'dep-prep',
+    dueAt: minutesFromNow(50),
+    startedAt: minutesFromNow(-38),
+    size: 400,
+    assigneeId: 'p-rahim',
+    status: 'in_progress',
+    priority: 'normal',
+    extraRequirements: [],
+    steps: steps(3, 1),
+    currentStep: 1,
+    conversationId: 'c-task-salad',
+  },
+  {
+    id: 'task-sanitize',
+    code: 'T-1036',
+    templateId: 'tpl-closing',
+    templateVersion: 2,
+    title: t('تعقيم منطقة التحضير', 'Sanitise the prep area', {
+      ur: 'تیاری کی جگہ جراثیم سے پاک کریں',
+      bn: 'প্রস্তুতির জায়গা জীবাণুমুক্ত করুন',
+      id: 'Sanitasi area persiapan',
+    }),
+    siteId: KITCHEN,
+    departmentId: 'dep-clean',
+    dueAt: minutesFromNow(-20),
+    startedAt: minutesFromNow(-70),
+    submittedAt: minutesFromNow(-6),
+    size: 1,
+    assigneeId: 'p-yousef',
+    status: 'pending_approval',
+    priority: 'normal',
+    extraRequirements: [],
+    steps: steps(1, 1),
+    currentStep: 0,
+    conversationId: 'c-task-sanitize',
+    finalPhoto: true,
+  },
+  {
+    id: 'task-breakfast',
+    code: 'T-1044',
+    templateId: 'tpl-breakfast',
+    templateVersion: 1,
+    title: t('إفطار مغلّف — مخيم منى 27', 'Packed breakfast — Mina Camp 27', {
+      ur: 'پیک شدہ ناشتہ — منیٰ کیمپ 27',
+      bn: 'প্যাকেট নাস্তা — মিনা ক্যাম্প 27',
+      id: 'Sarapan kemasan — Kamp Mina 27',
+    }),
+    siteId: KITCHEN,
+    departmentId: 'dep-pack',
+    dueAt: minutesFromNow(170),
+    size: 600,
+    assigneeId: 'p-agus',
+    status: 'ready',
+    priority: 'normal',
+    extraRequirements: [
+      {
+        id: 'q-h2',
+        kind: 'person_qualification',
+        documentType: 'health',
+        expiresAt: daysFromNow(300),
+      },
+    ],
+    steps: steps(3),
+    currentStep: 0,
+    conversationId: 'c-task-breakfast',
+  },
+  {
+    id: 'task-distribution',
+    code: 'T-1045',
+    templateId: 'tpl-distribution',
+    templateVersion: 2,
+    title: t('توزيع غداء مخيم منى 12', 'Mina Camp 12 lunch distribution', {
+      ur: 'منیٰ کیمپ 12 کے دوپہر کے کھانے کی تقسیم',
+      bn: 'মিনা ক্যাম্প 12-এ দুপুরের খাবার বিতরণ',
+      id: 'Distribusi makan siang Kamp Mina 12',
+    }),
+    siteId: CAMP12,
+    departmentId: 'dep-pack',
+    dueAt: minutesFromNow(95),
+    size: 1000,
+    assigneeId: 'p-imran',
+    status: 'new',
+    priority: 'high',
+    extraRequirements: [
+      { id: 'q-truck', kind: 'asset', assetId: 'truck-1', condition: 'ok' },
+      {
+        id: 'q-probe',
+        kind: 'asset',
+        assetId: 'probe-1',
+        condition: 'ok',
+        calibrationDueAt: daysFromNow(40),
+      },
+      { id: 'q-pre', kind: 'predecessor', taskId: 'task-kabsa', completed: false },
+    ],
+    steps: steps(3),
+    currentStep: 0,
+    conversationId: 'c-task-distribution',
+  },
+  {
+    id: 'task-opening',
+    code: 'T-1030',
+    templateId: 'tpl-opening',
+    templateVersion: 1,
+    title: t('افتتاح المطبخ', 'Kitchen opening', {
+      ur: 'کچن کھولنا',
+      bn: 'রান্নাঘর খোলা',
+      id: 'Pembukaan dapur',
+    }),
+    siteId: KITCHEN,
+    departmentId: 'dep-clean',
+    dueAt: minutesFromNow(-180),
+    startedAt: minutesFromNow(-200),
+    completedAt: minutesFromNow(-186),
+    size: 1,
+    assigneeId: 'p-rafiq',
+    status: 'completed',
+    priority: 'normal',
+    extraRequirements: [],
+    steps: steps(1, 1),
+    currentStep: 0,
+    conversationId: 'c-task-opening',
+    finalPhoto: true,
+  },
+  {
+    id: 'task-fridges',
+    code: 'T-1033',
+    templateId: 'tpl-opening',
+    templateVersion: 1,
+    title: t('فحص حرارة الثلاجات', 'Fridge temperature check', {
+      ur: 'فریج کے درجہ حرارت کی جانچ',
+      bn: 'ফ্রিজের তাপমাত্রা পরীক্ষা',
+      id: 'Pemeriksaan suhu kulkas',
+    }),
+    siteId: KITCHEN,
+    departmentId: 'dep-hot',
+    dueAt: minutesFromNow(-15),
+    size: 1,
+    assigneeId: 'p-rafiq',
+    status: 'checking',
+    priority: 'high',
+    extraRequirements: [{ id: 'q-fc', kind: 'site_check', confirmed: false }],
+    steps: steps(1),
+    currentStep: 0,
+    conversationId: 'c-task-fridges',
+  },
+];
+
+const ago = (m: number) => minutesFromNow(-m);
+
+export function createCatering(): BaseCompany {
+  return {
+    id: 'co-diyafa',
+    name: t('مطابخ الضيافة المركزية', 'Diyafa Central Kitchens'),
+    pack: 'catering',
+    sites: [
+      {
+        id: KITCHEN,
+        name: t('المطبخ المركزي — مكة', 'Central kitchen — Makkah'),
+        kind: 'kitchen',
+        geofence: { lat: 21.3891, lng: 39.8579, radiusM: 150 },
+      },
+      {
+        id: CAMP12,
+        name: t('مخيم منى 12', 'Mina Camp 12'),
+        kind: 'camp',
+        activeFrom: daysFromNow(-3),
+        activeTo: daysFromNow(9),
+        geofence: { lat: 21.4133, lng: 39.8933, radiusM: 120 },
+      },
+      {
+        id: CAMP27,
+        name: t('مخيم منى 27', 'Mina Camp 27'),
+        kind: 'camp',
+        activeFrom: daysFromNow(-3),
+        activeTo: daysFromNow(9),
+        geofence: { lat: 21.4166, lng: 39.8875, radiusM: 120 },
+      },
+    ],
+    departments: [
+      { id: 'dep-hot', name: t('المطبخ الحار', 'Hot kitchen') },
+      { id: 'dep-prep', name: t('التحضير', 'Prep') },
+      { id: 'dep-pack', name: t('التغليف والتوزيع', 'Packing & distribution') },
+      { id: 'dep-clean', name: t('النظافة', 'Cleaning') },
+    ],
+    people,
+    items,
+    warehouses: [
+      {
+        id: KSTORE,
+        name: t('مخزن المطبخ', 'Kitchen store'),
+        siteId: KITCHEN,
+        feedsReadiness: true,
+      },
+      {
+        id: MAIN,
+        name: t('المستودع الرئيسي', 'Main warehouse'),
+        siteId: KITCHEN,
+        feedsReadiness: false,
+      },
+    ],
+    assets: [
+      {
+        id: 'pot-1',
+        code: 'EQ-101',
+        name: t('قدر 200 لتر رقم 1', '200 L pot #1'),
+        kind: 'pot',
+        siteId: KITCHEN,
+        condition: 'ok',
+        lastCleanAt: ago(600),
+      },
+      {
+        id: 'pot-2',
+        code: 'EQ-102',
+        name: t('قدر 200 لتر رقم 2', '200 L pot #2'),
+        kind: 'pot',
+        siteId: KITCHEN,
+        condition: 'broken',
+        brokenReason: t('مقبض مكسور', 'Broken handle'),
+      },
+      {
+        id: 'burner-2',
+        code: 'EQ-112',
+        name: t('موقد غاز 2', 'Gas burner 2'),
+        kind: 'burner',
+        siteId: KITCHEN,
+        condition: 'ok',
+      },
+      {
+        id: 'oven-1',
+        code: 'EQ-120',
+        name: t('فرن حراري', 'Combi oven'),
+        kind: 'oven',
+        siteId: KITCHEN,
+        condition: 'in_use',
+      },
+      {
+        id: 'fridge-1',
+        code: 'EQ-130',
+        name: t('غرفة تبريد', 'Walk-in chiller'),
+        kind: 'fridge',
+        siteId: KITCHEN,
+        condition: 'ok',
+      },
+      {
+        id: 'truck-1',
+        code: 'VH-07',
+        name: t('شاحنة مبردة 07', 'Refrigerated truck 07'),
+        kind: 'vehicle',
+        siteId: KITCHEN,
+        condition: 'ok',
+      },
+      {
+        id: 'probe-1',
+        code: 'EQ-150',
+        name: t('مقياس حرارة رقمي', 'Digital probe thermometer'),
+        kind: 'probe',
+        siteId: KITCHEN,
+        condition: 'ok',
+        calibrationDueAt: daysFromNow(40),
+      },
+    ],
+    templates: [kabsa, distribution, breakfast, salad, opening, closing],
+    tasks,
+    shortages: [
+      {
+        id: 'sh-rice',
+        taskId: 'task-kabsa',
+        itemId: 'rice',
+        qty: 70,
+        status: 'open',
+        createdAt: ago(2),
+        notifiedAt: ago(2),
+      },
+    ],
+    conversations: [
+      {
+        id: 'c-task-kabsa',
+        kind: 'task',
+        taskId: 'task-kabsa',
+        title: t('كبسة لحم — مخيم منى 12', 'Lamb kabsa — Mina 12'),
+        memberIds: ['p-rafiq', 'p-super', 'p-wh'],
+        unread: 2,
+      },
+      {
+        id: 'c-site',
+        kind: 'site',
+        title: t('المطبخ المركزي', 'Central kitchen'),
+        memberIds: people.map((p) => p.id),
+        unread: 4,
+      },
+      {
+        id: 'c-hot',
+        kind: 'department',
+        title: t('المطبخ الحار', 'Hot kitchen'),
+        memberIds: ['p-super', 'p-rafiq', 'p-tariq'],
+        unread: 0,
+      },
+      {
+        id: 'c-task-sanitize',
+        kind: 'task',
+        taskId: 'task-sanitize',
+        title: t('تعقيم منطقة التحضير', 'Sanitise the prep area'),
+        memberIds: ['p-yousef', 'p-super'],
+        unread: 0,
+      },
+      {
+        id: 'c-dm-super',
+        kind: 'direct',
+        title: t('خالد العتيبي', 'Khalid Al-Otaibi'),
+        memberIds: ['p-rafiq', 'p-super'],
+        unread: 0,
+        muted: false,
+      },
+    ],
+    messages: [
+      {
+        id: 'm1',
+        conversationId: 'c-task-kabsa',
+        authorId: 'system',
+        at: ago(2),
+        status: 'read',
+        system: 'blocked',
+        body: t(
+          'المهمة متوقفة: ناقص رز بسمتي 70 كغ · تم إبلاغ المستودع',
+          'Task blocked: 70 kg basmati rice short · Warehouse notified',
+        ),
+      },
+      {
+        id: 'm2',
+        conversationId: 'c-task-kabsa',
+        authorId: 'p-super',
+        at: ago(1),
+        status: 'read',
+        body: t(
+          '@فيصل نحتاج الرز قبل 11:30 ضروري',
+          '@Faisal we need the rice before 11:30, urgent',
+        ),
+      },
+      {
+        id: 'm3',
+        conversationId: 'c-task-kabsa',
+        authorId: 'p-wh',
+        at: ago(0.5),
+        status: 'delivered',
+        body: t(
+          'أبشر، أصرفه من المستودع الرئيسي الحين',
+          'On it, issuing from the main warehouse now',
+        ),
+      },
+      {
+        id: 'm4',
+        conversationId: 'c-site',
+        authorId: 'p-manager',
+        at: ago(40),
+        status: 'read',
+        body: t(
+          'صباح الخير. اليوم 4 آلاف وجبة لمنى، الله يعينكم',
+          'Good morning. 4,000 meals for Mina today, you can do it',
+        ),
+      },
+      {
+        id: 'm5',
+        conversationId: 'c-site',
+        authorId: 'p-agus',
+        at: ago(12),
+        status: 'read',
+        photo: true,
+        body: t('خط التغليف جاهز', 'Packing line is ready'),
+      },
+      {
+        id: 'm6',
+        conversationId: 'c-dm-super',
+        authorId: 'p-super',
+        at: ago(90),
+        status: 'read',
+        body: t(
+          'لا تنسَ صورة نظافة القدر قبل البدء',
+          "Don't forget the pot cleanliness photo before you start",
+        ),
+      },
+    ],
+    attendance: [
+      {
+        personId: 'p-super',
+        date: ago(0),
+        checkIn: ago(190),
+        lateMinutes: 0,
+        distanceM: 22,
+        flags: [],
+      },
+      {
+        personId: 'p-rahim',
+        date: ago(0),
+        checkIn: ago(170),
+        lateMinutes: 4,
+        distanceM: 40,
+        flags: [],
+      },
+      {
+        personId: 'p-agus',
+        date: ago(0),
+        checkIn: ago(182),
+        lateMinutes: 0,
+        distanceM: 18,
+        flags: [],
+      },
+      {
+        personId: 'p-yousef',
+        date: ago(0),
+        checkIn: ago(176),
+        lateMinutes: 0,
+        distanceM: 64,
+        flags: ['offline'],
+      },
+      {
+        personId: 'p-imran',
+        date: ago(0),
+        checkIn: ago(150),
+        lateMinutes: 22,
+        distanceM: 110,
+        flags: ['low_accuracy'],
+      },
+      {
+        personId: 'p-wh',
+        date: ago(0),
+        checkIn: ago(200),
+        lateMinutes: 0,
+        distanceM: 15,
+        flags: [],
+      },
+    ],
+    audit: [
+      {
+        id: 'a1',
+        at: ago(2),
+        actorId: 'system',
+        action: t('إيقاف مهمة', 'Task blocked'),
+        entity: t('T-1042 كبسة لحم', 'T-1042 Lamb kabsa'),
+        diff: [{ field: t('الحالة', 'Status'), from: 'checking', to: 'blocked' }],
+      },
+      {
+        id: 'a2',
+        at: ago(6),
+        actorId: 'p-yousef',
+        action: t('إرسال للاعتماد', 'Submitted for approval'),
+        entity: t('T-1036 تعقيم منطقة التحضير', 'T-1036 Sanitise prep area'),
+      },
+      {
+        id: 'a3',
+        at: ago(140),
+        actorId: 'p-manager',
+        action: t('تعديل الحد الأدنى', 'Changed minimum stock'),
+        entity: t('رز بسمتي', 'Basmati rice'),
+        diff: [{ field: t('الحد الأدنى', 'Minimum'), from: '150 kg', to: '200 kg' }],
+      },
+      {
+        id: 'a4',
+        at: ago(1440 * 6),
+        actorId: 'p-manager',
+        action: t('نشر إصدار قالب', 'Published template version'),
+        entity: t('كبسة لحم v3', 'Lamb kabsa v3'),
+      },
+    ],
+    readingsOutOfRange: [
+      {
+        taskTitle: t('توزيع غداء مخيم منى 27', 'Mina 27 lunch distribution'),
+        value: 58,
+        unit: '°C',
+        at: ago(1440 - 120),
+      },
+    ],
+  };
+}

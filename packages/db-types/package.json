@@ -1,0 +1,10 @@
+{
+  "name": "@tick/db-types",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "أنواع TypeScript مولّدة من قاعدة البيانات (pnpm db:types). لا تُعدّل يدوياً.",
+  "exports": {
+    ".": "./src/database.ts"
+  }
+}
